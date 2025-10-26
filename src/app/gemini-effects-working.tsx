@@ -30,8 +30,8 @@ export default function GeminiEffects() {
   const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
 
-  const API_URL = 'http://localhost:8000/api/chats/2/messages/add-stream/';
-  const TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxNDAxNjA4LCJpYXQiOjE3NjEzODAwMDgsImp0aSI6IjAyMTVmYTIwZmVlMDRhNjJiNGJkMjdlMTJjODE3ZDI5IiwidXNlcl9pZCI6IjQifQ.3kSfs4C0FuXKMfcBycYt1YK3ZLwBUSMnWRkOkeouObk';
+  const API_URL = 'http://localhost:8000/api/chats/2398/messages/add-stream/';
+  const TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxNDkwMzM3LCJpYXQiOjE3NjE0Njg3MzcsImp0aSI6IjBiZDZiNWQ0ZDQ0ZjQxOGVhNmRlYWFjNTMwMTgyZWFjIiwidXNlcl9pZCI6IjcyIn0.nRlVcI0idkIUDvsbcLQHk64HRPqkNpgr4avvFNAsSiw';
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

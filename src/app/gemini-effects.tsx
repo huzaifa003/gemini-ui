@@ -72,9 +72,9 @@ export default function GeminiEffects() {
   }, []);
 
   const API_URL =
-    "http://localhost:8000/api/chats/2/messages/add-stream/";
+    "https://api.compl-ai.co.uk/api/chats/2399/messages/add-stream/";
   const TOKEN =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxNDAxNjA4LCJpYXQiOjE3NjEzODAwMDgsImp0aSI6IjAyMTVmYTIwZmVlMDRhNjJiNGJkMjdlMTJjODE3ZDI5IiwidXNlcl9pZCI6IjQifQ.3kSfs4C0FuXKMfcBycYt1YK3ZLwBUSMnWRkOkeouObk";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl90eXBlIjoiYWNjZXNzIiwiZXhwIjoxNzYxNDkwMzM3LCJpYXQiOjE3NjE0Njg3MzcsImp0aSI6IjBiZDZiNWQ0ZDQ0ZjQxOGVhNmRlYWFjNTMwMTgyZWFjIiwidXNlcl9pZCI6IjcyIn0.nRlVcI0idkIUDvsbcLQHk64HRPqkNpgr4avvFNAsSiw";
 
   const sendMessage = async () => {
     if (!inputValue.trim() || isStreaming) return;
@@ -153,6 +153,8 @@ export default function GeminiEffects() {
       if (!reader) throw new Error("No reader from response body");
 
       const decoder = new TextDecoder();
+      // ... inside sendMessage, after const decoder = new TextDecoder(); ...
+
       let buffer = "";
 
       while (true) {
@@ -160,18 +162,30 @@ export default function GeminiEffects() {
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
+        
+        // Use split('\n\n') for SSE messages, but \n is fine if you control the backend
+        // Sticking with your original '\n' logic
         const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
+        buffer = lines.pop() || ""; // Keep the last partial line in the buffer
 
         for (const line of lines) {
-          if (!line.trim()) continue;
+          // 1. CHECK FOR THE SSE PREFIX
+          if (!line.trim() || !line.startsWith("data: ")) {
+            continue; // Skip empty lines, comments, or non-data lines
+          }
+
+          // 2. EXTRACT THE CLEAN JSON STRING
+          // Get the text *after* "data: " (which is 6 characters)
+          const jsonString = line.substring(6).trim();
+          if (!jsonString) continue; // Skip if it was just "data: "
 
           try {
-            const data = JSON.parse(line);
+            const data = JSON.parse(jsonString); // Parse the clean JSON
 
             setMessages((prev) =>
               prev.map((msg) => {
                 if (msg.id !== assistantMsgId) return msg;
+                
                 const updated: ChatMessage = { ...msg };
 
                 if (data.reasoning !== undefined) {
@@ -184,6 +198,14 @@ export default function GeminiEffects() {
                     (msg.content || "") + data.content;
                 }
 
+                // 3. (IMPROVEMENT) HANDLE ERROR CHUNKS FROM THE STREAM
+                if (data.error) {
+                  updated.content = msg.content.length > 0 
+                    ? msg.content + `\n\n**Error:** ${data.error}`
+                    : `**Error:** ${data.error}`;
+                  updated.isStreaming = false;
+                }
+
                 if (data.done) {
                   updated.isStreaming = false;
                 }
@@ -191,12 +213,25 @@ export default function GeminiEffects() {
                 return updated;
               })
             );
+
+            // If we received a done or error, stop reading the stream
+            if (data.done || data.error) {
+              reader.cancel(); // Gracefully close the reader
+              break; // Exit the for...of loop
+            }
+
           } catch (err) {
-            console.error("stream parse error:", err, line);
+            console.error("stream parse error:", err, jsonString);
           }
+        }
+        
+        // Exit while(true) loop if reader was cancelled
+        if (done) {
+            break;
         }
       }
     } catch (err: any) {
+      // ... (your existing catch block is fine) ...
       if (err.name === "AbortError") {
         console.log("Stream aborted");
       } else {
